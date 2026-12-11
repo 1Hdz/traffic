@@ -1,0 +1,49 @@
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-2">
+        <thead>
+        <tr>
+            <th>车牌号</th>
+            <th>车主</th>
+            <th>生效日期</th>
+            <th>到期日期</th>
+            <th>金额(元)</th>
+            <th>状态</th>
+            <th>操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for card in page %}
+        <tr>
+            <td>{{ card.vehicle.plate_no }}</td>
+            <td>{{ card.vehicle.owner }}</td>
+            <td>{{ card.start_date }}</td>
+            <td>{{ card.end_date }}</td>
+            <td>{{ card.amount }}</td>
+            <td>
+                {% if card.status == "valid" %}
+                <span class="badge bg-success">有效</span>
+                {% elif card.status == "expired" %}
+                <span class="badge bg-secondary">已过期</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">已停用</span>
+                {% endif %}
+            </td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary"
+                        onclick="editCard({{ card.id }})">编辑</button>
+                <button class="btn btn-sm btn-outline-danger"
+                        onclick="deleteCard({{ card.id }})">删除</button>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7" class="text-center text-muted py-4">暂无数据</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="d-flex justify-content-between align-items-center">
+    <span class="text-muted small">共 {{ page.paginator.count }} 条</span>
+    {% include "app01/part/pagination.html" %}
+</div>

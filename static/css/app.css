@@ -1,0 +1,45 @@
+body {
+    background-color: #f4f6f9;
+}
+
+.metric-card {
+    border: none;
+    border-radius: 0.6rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.metric-card .card-body {
+    padding: 1rem 1.2rem;
+}
+
+.metric-value {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.metric-label {
+    color: #6c757d;
+    font-size: 0.85rem;
+}
+
+.table-card {
+    background: #fff;
+    border-radius: 0.6rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    padding: 1rem;
+}
+
+.camera-box {
+    width: 100%;
+    max-width: 640px;
+    background: #000;
+    border-radius: 0.5rem;
+}
+
+.thumb {
+    width: 64px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 0.25rem;
+}

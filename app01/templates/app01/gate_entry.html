@@ -1,0 +1,94 @@
+{% extends "app01/base.html" %}
+
+{% block title %}车辆入场 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="table-card">
+            <video id="video" class="camera-box" autoplay playsinline muted></video>
+            <canvas id="canvas" hidden></canvas>
+            <div class="mt-3 d-flex" style="gap:8px">
+                <button class="btn btn-primary" onclick="startCamera()">开启摄像头</button>
+                <button class="btn btn-success" onclick="doSubmit(false)">抓拍识别入场</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="table-card">
+            <h6>识别与处理结果</h6>
+            <div id="result" class="small text-muted">尚未抓拍</div>
+            <div id="manualBox" class="mt-3" style="display:none">
+                <label class="form-label">人工确认车牌</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="manualPlate" placeholder="如 川A12345">
+                    <button class="btn btn-warning" onclick="doSubmit(true)">按人工车牌入场</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    let stream = null;
+
+    async function startCamera() {
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {facingMode: "environment"}, audio: false
+        });
+        video.srcObject = stream;
+    }
+
+    function capture() {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        return new Promise(function (resolve) {
+            canvas.toBlob(resolve, "image/jpeg", 0.9);
+        });
+    }
+
+    async function doSubmit(manual) {
+        if (!stream) {
+            toast("请先开启摄像头");
+            return;
+        }
+        const fd = new FormData();
+        fd.append("image", await capture(), "capture.jpg");
+        if (manual) {
+            const plate = document.getElementById("manualPlate").value.trim().toUpperCase();
+            if (!plate) {
+                toast("请输入人工车牌");
+                return;
+            }
+            fd.append("plate_no", plate);
+        }
+        const res = await api("/gate/entry/", fd);
+        renderResult(res);
+    }
+
+    function renderResult(res) {
+        const box = document.getElementById("result");
+        if (res.status) {
+            const d = res.data;
+            const r = d.recog || {};
+            box.innerHTML =
+                "<p>业务动作：<b>" + d.action + "</b></p>" +
+                "<p>车牌号：" + d.plate_no + "</p>" +
+                "<p>识别置信度：" + (r.confidence || "-") + "，耗时：" + (r.elapsed_ms || "-") + "ms</p>";
+            document.getElementById("manualBox").style.display = "none";
+        } else {
+            box.innerHTML = "<p class='text-danger'>" + res.error + "</p>";
+            document.getElementById("manualBox").style.display = "";
+        }
+    }
+
+    window.addEventListener("beforeunload", function () {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+    });
+</script>
+{% endblock %}

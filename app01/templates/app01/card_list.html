@@ -1,0 +1,157 @@
+{% extends "app01/base.html" %}
+
+{% block title %}月卡管理 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="table-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap:8px">
+        <form class="d-flex" method="get" style="gap:8px">
+            <input type="text" class="form-control" name="q" value="{{ q }}" placeholder="车牌号">
+            <button class="btn btn-primary" type="submit">搜索</button>
+        </form>
+        <div class="d-flex" style="gap:8px">
+            <label class="btn btn-outline-secondary mb-0">
+                Excel 导入
+                <input type="file" id="importFile" accept=".xlsx,.xls" hidden>
+            </label>
+            <button class="btn btn-success" onclick="openAdd()">新增月卡</button>
+        </div>
+    </div>
+    <div id="tableContainer">
+        {% include "app01/part/card_table.html" %}
+    </div>
+</div>
+
+<div class="modal fade" id="cardModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">新增月卡</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="cardForm">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="f_id">
+                    <div class="mb-3">
+                        <label class="form-label">关联车辆</label>
+                        <select class="form-select" name="vehicle" id="f_vehicle">
+                            {% for vehicle in vehicles %}
+                            <option value="{{ vehicle.id }}">
+                                {{ vehicle.plate_no }}（{{ vehicle.owner }}）
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">生效日期</label>
+                        <input type="date" class="form-control" name="start_date" id="f_start">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">到期日期</label>
+                        <input type="date" class="form-control" name="end_date" id="f_end">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">金额(元)</label>
+                        <input type="number" step="0.01" class="form-control" name="amount" id="f_amount">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">状态</label>
+                        <select class="form-select" name="status" id="f_status">
+                            <option value="valid">有效</option>
+                            <option value="expired">已过期</option>
+                            <option value="disabled">已停用</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const modal = new bootstrap.Modal(document.getElementById("cardModal"));
+    const form = document.getElementById("cardForm");
+
+    function refreshTable() {
+        fetch("/card/table/" + window.location.search)
+            .then(r => r.text())
+            .then(html => {
+                document.getElementById("tableContainer").innerHTML = html;
+            });
+    }
+
+    function openAdd() {
+        form.reset();
+        document.getElementById("f_id").value = "";
+        document.getElementById("modalTitle").textContent = "新增月卡";
+        clearFieldErrors(form);
+        modal.show();
+    }
+
+    function editCard(id) {
+        fetch("/card/detail/?id=" + id)
+            .then(r => r.json())
+            .then(res => {
+                if (!res.status) {
+                    toast(res.error);
+                    return;
+                }
+                const d = res.data;
+                document.getElementById("f_id").value = d.id;
+                document.getElementById("f_vehicle").value = d.vehicle;
+                document.getElementById("f_start").value = d.start_date;
+                document.getElementById("f_end").value = d.end_date;
+                document.getElementById("f_amount").value = d.amount;
+                document.getElementById("f_status").value = d.status;
+                document.getElementById("modalTitle").textContent = "编辑月卡";
+                clearFieldErrors(form);
+                modal.show();
+            });
+    }
+
+    function deleteCard(id) {
+        if (!confirm("确认删除该月卡吗？")) return;
+        const fd = new FormData();
+        fd.append("id", id);
+        api("/card/delete/", fd).then(res => {
+            if (res.status) refreshTable(); else toast(res.error);
+        });
+    }
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        api("/card/save/", new FormData(form)).then(res => {
+            if (res.status) {
+                modal.hide();
+                refreshTable();
+            } else if (res.errors) {
+                showFieldErrors(form, res.errors);
+            } else {
+                toast(res.error);
+            }
+        });
+    });
+
+    document.getElementById("importFile").addEventListener("change", function () {
+        if (!this.files.length) return;
+        const fd = new FormData();
+        fd.append("file", this.files[0]);
+        api("/card/import/", fd).then(res => {
+            if (res.status) {
+                const d = res.data;
+                toast("导入完成：新增 " + d.created + "，跳过 " + d.skipped + "，失败 " + d.failed, "success");
+                refreshTable();
+            } else {
+                toast(res.error);
+            }
+            this.value = "";
+        });
+    });
+</script>
+{% endblock %}

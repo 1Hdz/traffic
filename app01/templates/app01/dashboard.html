@@ -1,0 +1,99 @@
+{% extends "app01/base.html" %}
+{% load static %}
+
+{% block title %}数据看板 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+    {% for label, value in metrics %}
+    <div class="col-6 col-md-2">
+        <div class="card metric-card">
+            <div class="card-body">
+                <p class="metric-label mb-1">{{ label }}</p>
+                <p class="metric-value">{{ value }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="table-card">
+            <h6 class="mb-3">近 7 日收入趋势</h6>
+            <div id="incomeChart" style="height:320px"></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="table-card">
+            <h6 class="mb-3">车型分布</h6>
+            <div id="typeChart" style="height:320px"></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-12">
+        <div class="table-card">
+            <h6 class="mb-3">近 7 日 24 小时进场分布</h6>
+            <div id="hourChart" style="height:300px"></div>
+        </div>
+    </div>
+</div>
+
+{{ income_7d|json_script:"incomeData" }}
+{{ vehicle_pie|json_script:"typeData" }}
+{{ hour_data|json_script:"hourData" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'lib/echarts.min.js' %}"></script>
+<script>
+    const incomeData = JSON.parse(document.getElementById("incomeData").textContent);
+    const typeData = JSON.parse(document.getElementById("typeData").textContent);
+    const hourData = JSON.parse(document.getElementById("hourData").textContent);
+
+    const incomeChart = echarts.init(document.getElementById("incomeChart"));
+    incomeChart.setOption({
+        tooltip: {trigger: "axis"},
+        grid: {left: 50, right: 20, top: 20, bottom: 30},
+        xAxis: {type: "category", data: incomeData.map(d => d.date)},
+        yAxis: {type: "value", name: "元"},
+        series: [{
+            name: "收入", type: "line", smooth: true,
+            data: incomeData.map(d => d.income),
+            areaStyle: {}, itemStyle: {color: "#3182ce"}
+        }]
+    });
+
+    const typeChart = echarts.init(document.getElementById("typeChart"));
+    typeChart.setOption({
+        tooltip: {trigger: "item"},
+        series: [{
+            type: "pie", radius: ["40%", "70%"],
+            data: typeData
+        }]
+    });
+
+    const hourChart = echarts.init(document.getElementById("hourChart"));
+    hourChart.setOption({
+        tooltip: {trigger: "axis"},
+        grid: {left: 50, right: 20, top: 20, bottom: 30},
+        xAxis: {
+            type: "category",
+            data: Array.from({length: 24}, (_, i) => i + "时")
+        },
+        yAxis: {type: "value"},
+        series: [{
+            type: "bar", data: hourData,
+            itemStyle: {color: "#38a169"}
+        }]
+    });
+
+    window.addEventListener("resize", function () {
+        incomeChart.resize();
+        typeChart.resize();
+        hourChart.resize();
+    });
+</script>
+{% endblock %}

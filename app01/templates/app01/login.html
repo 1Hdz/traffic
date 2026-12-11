@@ -1,0 +1,90 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 - 智慧停车管理系统</title>
+    <link rel="stylesheet" href="{% static 'lib/bootstrap.min.css' %}">
+    <style>
+        body {
+            background: linear-gradient(135deg, #2b6cb0, #4299e1);
+            min-height: 100vh;
+        }
+        .login-card {
+            width: 380px;
+            border: none;
+            border-radius: 0.8rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body class="d-flex align-items-center justify-content-center">
+<div class="card login-card">
+    <div class="card-body p-4">
+        <h4 class="text-center mb-4 text-primary">智慧停车管理系统</h4>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label">用户名</label>
+                <input type="text" name="username" class="form-control" required autofocus>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">密码</label>
+                <input type="password" name="password" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">验证码</label>
+                <div class="input-group">
+                    <input type="text" name="captcha" class="form-control" maxlength="4" required>
+                    <img id="captchaImg" src="/captcha/image/" title="点击刷新"
+                         class="rounded" style="height:38px;cursor:pointer">
+                </div>
+            </div>
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary">登 录</button>
+            </div>
+            <div id="loginError" class="text-danger small mt-2"></div>
+        </form>
+    </div>
+</div>
+
+<script src="{% static 'lib/bootstrap.bundle.min.js' %}"></script>
+<script>
+    const captchaImg = document.getElementById("captchaImg");
+    captchaImg.addEventListener("click", function () {
+        this.src = "/captcha/image/?t=" + Date.now();
+    });
+
+    function getCookie(name) {
+        let value = null;
+        document.cookie.split(";").forEach(function (item) {
+            const c = item.trim();
+            if (c.substring(0, name.length + 1) === name + "=") {
+                value = decodeURIComponent(c.substring(name.length + 1));
+            }
+        });
+        return value;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const errorBox = document.getElementById("loginError");
+        errorBox.textContent = "";
+        fetch("/login/", {
+            method: "POST",
+            body: new FormData(this),
+            headers: {"X-CSRFToken": getCookie("csrftoken")}
+        }).then(function (r) {
+            return r.json();
+        }).then(function (res) {
+            if (res.status) {
+                window.location.href = res.data.redirect || "/";
+            } else {
+                errorBox.textContent = res.error;
+                captchaImg.src = "/captcha/image/?t=" + Date.now();
+            }
+        });
+    });
+</script>
+</body>
+</html>

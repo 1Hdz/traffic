@@ -1,0 +1,138 @@
+{% extends "app01/base.html" %}
+
+{% block title %}车辆档案 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="table-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <form class="d-flex" method="get" style="gap:8px">
+            <input type="text" class="form-control" name="q" value="{{ q }}"
+                   placeholder="车牌 / 车主 / 手机号">
+            <button class="btn btn-primary" type="submit">搜索</button>
+        </form>
+        <button class="btn btn-success" onclick="openAdd()">新增车辆</button>
+    </div>
+    <div id="tableContainer">
+        {% include "app01/part/vehicle_table.html" %}
+    </div>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div class="modal fade" id="vehicleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">新增车辆</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="vehicleForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="f_id">
+                    <div class="mb-3">
+                        <label class="form-label">车牌号</label>
+                        <input type="text" class="form-control" name="plate_no" id="f_plate">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">车主</label>
+                        <input type="text" class="form-control" name="owner" id="f_owner">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">手机号</label>
+                        <input type="text" class="form-control" name="phone" id="f_phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">车型</label>
+                        <select class="form-select" name="vehicle_type" id="f_type">
+                            <option value="fuel">燃油车</option>
+                            <option value="new_energy">新能源车</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">车辆照片</label>
+                        <input type="file" class="form-control" name="photo" accept="image/*">
+                        <div id="currentPhoto" class="small text-muted mt-1"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const modal = new bootstrap.Modal(document.getElementById("vehicleModal"));
+    const form = document.getElementById("vehicleForm");
+
+    function refreshTable() {
+        fetch("/vehicle/table/" + window.location.search)
+            .then(r => r.text())
+            .then(html => {
+                document.getElementById("tableContainer").innerHTML = html;
+            });
+    }
+
+    function openAdd() {
+        form.reset();
+        document.getElementById("f_id").value = "";
+        document.getElementById("modalTitle").textContent = "新增车辆";
+        document.getElementById("currentPhoto").textContent = "";
+        clearFieldErrors(form);
+        modal.show();
+    }
+
+    function editVehicle(id) {
+        fetch("/vehicle/detail/?id=" + id)
+            .then(r => r.json())
+            .then(res => {
+                if (!res.status) {
+                    toast(res.error);
+                    return;
+                }
+                const d = res.data;
+                document.getElementById("f_id").value = d.id;
+                document.getElementById("f_plate").value = d.plate_no;
+                document.getElementById("f_owner").value = d.owner;
+                document.getElementById("f_phone").value = d.phone;
+                document.getElementById("f_type").value = d.vehicle_type;
+                document.getElementById("modalTitle").textContent = "编辑车辆";
+                document.getElementById("currentPhoto").textContent =
+                    d.photo ? "当前照片已存在，不重新选择则保留" : "";
+                clearFieldErrors(form);
+                modal.show();
+            });
+    }
+
+    function deleteVehicle(id) {
+        if (!confirm("确认删除该车辆吗？删除后不可恢复。")) return;
+        const fd = new FormData();
+        fd.append("id", id);
+        api("/vehicle/delete/", fd).then(res => {
+            if (res.status) {
+                refreshTable();
+            } else {
+                toast(res.error);
+            }
+        });
+    }
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        api("/vehicle/save/", new FormData(form)).then(res => {
+            if (res.status) {
+                modal.hide();
+                refreshTable();
+            } else if (res.errors) {
+                showFieldErrors(form, res.errors);
+            } else {
+                toast(res.error);
+            }
+        });
+    });
+</script>
+{% endblock %}
